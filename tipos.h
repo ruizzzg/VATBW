@@ -1,0 +1,48 @@
+#ifndef TIPOS_H
+#define TIPOS_H
+
+#include "raylib.h"
+#include <stdbool.h>
+
+#define ANCHO 256
+#define ALTO 224
+#define BLOQUE 16
+#define FILAS 14
+#define COLUMNAS 16
+#define MAXPROYECTILES 20
+#define MAXENEMIGOS 10
+
+struct jugador {
+    Vector2 posicion;
+    Vector2 dirmirada;
+    float velocidad;
+    int vida;
+    int vidaMax;
+    float tiempoataque;
+    bool escudo;
+    float tiempoescudo;
+};
+
+struct hada {
+    Vector2 posicion;
+    float radio;
+    float velocidad;
+};
+
+struct enemigo {
+    Vector2 posicion;
+    int vida;
+    float velocidad;
+    bool activo;
+    int tipo;
+    float tiempoproyectil;
+};
+
+struct proyectil {
+    Vector2 posicion;
+    Vector2 velocidad;
+    float tiempoproyectil;
+    bool activo;
+};
+
+#endif
