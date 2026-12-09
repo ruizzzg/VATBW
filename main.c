@@ -1,24 +1,25 @@
-include "raylib.h"
-include "raymath.h"
-include "stdio.h"
+#include "raylib.h"
+#include "raymath.h"
+#include <stdio.h>
+#include <stdbool.h>
 
 #define ANCHO 256
 #define ALTO 224
 #define BLOQUE 16
 #define FILAS 14
 #define COLUMNAS 16
-#define MAXBALAS 20
+#define MAXPROYECTILES 20
 #define MAXENEMIGOS 10
 
 struct jugador{
     Vector2 posicion;
-    Vector2 dirmirada = {0, 1};
-    float velocidad = 80.0f;
-    int vida = 3;
-    int vidaMax = 3;    
-    float tiempoataque = 0.0f;
-    boool escudo = false;
-    float tiempoescudo = 0.0f;
+    Vector2 dirmirada;
+    float velocidad;
+    int vida;
+    int vidaMax;    
+    float tiempoataque;
+    bool escudo;
+    float tiempoescudo;
 };
 
 struct enemigo{
@@ -27,6 +28,7 @@ struct enemigo{
     float velocidad;
     bool activo;
     int tipo;
+    float tiempoproyectil;
 };
 
 struct proyectil{
@@ -108,11 +110,12 @@ int salas[4][FILAS][COLUMNAS] = {
         {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
         {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}
     }
-}
+};
 
 float luzsala[FILAS][COLUMNAS] = {0};
-int enemigos[MAXENEMIGOS];
-int balas[MAXBALAS];
+struct enemigo enemigo[MAXENEMIGOS];
+struct proyectil proyectil[MAXPROYECTILES];
+int mapaActual[FILAS][COLUMNAS];
 
 void cargarsala(int sala){
     for(int i=0; i<FILAS; i++){
@@ -124,7 +127,7 @@ void cargarsala(int sala){
     for(int i=0; i<MAXENEMIGOS; i++){
         enemigo[i].activo = false;
     }
-    for(int i=0; i<MAXBALAS; i++){
+    for(int i=0; i<MAXPROYECTILES; i++){
         proyectil[i].activo = false;
     }
     switch(sala){
@@ -203,7 +206,7 @@ int main(int argc, char* argv[]){
             vism.dirmirada = dir; // Actualiza la dirección de mirada
         }
 
-        if (IsKeyPressed(KEY E)){
+        if (IsKeyPressed(KEY_E)){
             Vector2 centro = {vism.posicion.x + 6.0f, vism.posicion.y + 6.0f};
             for (int i = 0; i < FILAS; i++){
                 for (int j = 0; j < COLUMNAS; j++){
@@ -215,6 +218,11 @@ int main(int argc, char* argv[]){
                 }
             }
         }
+
+        vism.escudo = IsKeyDown(KEY_LEFT_SHIFT); // Mantiene el estado del escudo mientras se presiona la tecla
+        float factor = vism.escudo ? 0.5f : 1.0f; // Factor de reducción de velocidad
+
+        Vector2 avance = {0.0f,0.0f}
 
         bool colision = false;
         float nextx = vism.posicion.x * avance.x;
@@ -234,7 +242,7 @@ int main(int argc, char* argv[]){
             vism.posicion.x = nextx;
         }
 
-        bool colision = false;
+        colision = false;
         float nexty = vism.posicion.y * avance.y;
         Rectangle cajavism = {vism.posicion.x, nexty, 12.0f, 12.0f};
         for(int i = 0; i < FILAS; i++){
@@ -258,18 +266,16 @@ int main(int argc, char* argv[]){
         float hadax = centrox + 14.0f * cos(t * 4.0f); // Movimiento oscilante
         float haday = centroy + 14.0f * sin(t * 4.0f); // Movimiento oscilante
         
-         if (IsKeyDown(KEY SHIFT)) {
+         if (IsKeyDown(KEY_LEFT_SHIFT)) {
              vism.escudo = true; // Activa el escudo
              vism.velocidad *= 0.5f; // Reduce la velocidad mientras el escudo está activo
              vism.tiempoataque = 0.2f; // Resetea el tiempo de ataque mientras el escudo está activo
         }
 
-        vism.escudo = IsKeyDown(KEY SHIFT); // Mantiene el estado del escudo mientras se presiona la tecla
-
         if (vism.tiempoescudo > 0.0f) {
             vism.tiempoescudo -= deltaTime;
         }
-        if (IsKeyPressed(KEY SPACE) && vism.tiempoataque <= 0.0f){
+        if (IsKeyPressed(KEY_SPACE) && vism.tiempoataque <= 0.0f){
             vism.tiempoataque = 0.2f; // Tiempo de espera entre ataques
         }
 
@@ -278,7 +284,7 @@ int main(int argc, char* argv[]){
             vism.tiempoataque -= deltaTime;
             // Calcular la posición de la espada basada en la dirección de mirada
             Vector2 posicionespada = Vector2Add(vism.posicion, Vector2Scale(vism.dirmirada, 14.0f));
-            hitboxespada = (Rectangle){posicionespada.x, posicionespada.y, 12.0f, 12.0f};
+            hitboxespada = Rectangle {posicionespada.x, posicionespada.y, 12.0f, 12.0f};
         }
         
         for(int i=0; i<MAXENEMIGOS; i++){
@@ -287,7 +293,7 @@ int main(int argc, char* argv[]){
                 enemigo[i].posicion = Vector2Add(enemigo[i].posicion, Vector2Scale(Vector2Normalize(dirEnemigo), 
                 enemigo[i].velocidad * deltaTime));
                 float tamanoenemigo = (enemigo[i].tipo == 0) ? 12.0f : 24.0f; // Tamaño del enemigo según su tipo
-                Rectangle cajaenemigo = {enemigo[i].posicion.x, enemigo[i].pos, tamanoenemigo, tamanoenemigo};
+                Rectangle cajaenemigo = {enemigo[i].posicion.x, enemigo[i].posicion.y, tamanoenemigo, tamanoenemigo};
                 if (vism.tiempoataque > 0.0f && CheckCollisionRecs(hitboxespada, cajaenemigo)) {
                     enemigo[i].vida--; // Reduce la vida del enemigo
                     vism.tiempoataque = 0.0f; // Resetea el tiempo de ataque para evitar múltiples colisiones
@@ -299,7 +305,7 @@ int main(int argc, char* argv[]){
             }
         }
 
-        if (checkCollisionRecs(cajavism, cajaenemigo) && vism.tiempoescudo <= 0.0f) {
+        if (CheckCollisionRecs(cajavism, cajaenemigo) && vism.tiempoescudo <= 0.0f) {
             if (vism.escudo && Vector2DotProduct(vism.dirmirada, dirEnemigo) <= 0.5f) {
                 enemigo[i].posicion = Vector2Subtract(enemigo[i].posicion, Vector2Scale(Vector2Normalize(dirEnemigo), 15.0f)); // Empuja al enemigo hacia atrás
             } else {
@@ -318,7 +324,7 @@ int main(int argc, char* argv[]){
                 float angulos[5] = {0.0f, -0.35f, 0.35f, -0.7f, 0.7f};
                 
                 for (int j = 0; j < cantidadBalas; j++) {
-                    for (int k = 0; k < MAXBALAS; k++) {
+                    for (int k = 0; k < MAXPROYECTILES; k++) {
                         if (!proyectil[k].activo) {
                             proyectil[k].activo = true;
                             proyectil[k].posicion = enemigo[i].posicion;
@@ -364,8 +370,8 @@ int main(int argc, char* argv[]){
 
         if(cruzandoPuerta){
             if(salaActual == 2){
-                vism.vidamax++;
-                vism.vida = vism.vidamax;
+                vism.vidaMax++;
+                vism.vida = vism.vidaMax;
             }
 
             salaActual++;
@@ -375,4 +381,73 @@ int main(int argc, char* argv[]){
             }
         }
 
+        BeginTextureMode(pantalla);
+            ClearBackground(BLACK);
+
+            for(int i=0; i<FILAS; i++){
+                for(int j=0; j<COLUMNAS; j++){
+
+                    int x = j * BLOQUE;
+                    int y = i * BLOQUE;
+
+                    if(mapaActual[i][j]==0){
+                        Color piso = ColorLerp((Color){25, 25, 30, 255}, (Color){60, 110, 75, 255}, luzsala[i][j]);
+                        DrawRectangle(x, y, BLOQUE, BLOQUE, piso);
+                    }
+                    if(mapaActual[i][j]==1){
+                        DrawRectangle(x, y, BLOQUE, BLOQUE, DARKGRAY);
+                    }
+                    if(mapaActual[i][j]==2){
+                        DrawRectangle(x, y, BLOQUE, BLOQUE, MAROON);
+                    }
+                    if(mapaActual[i][j]==3){
+                        DrawRectangle(x, y, BLOQUE, BLOQUE, LIME);
+                    }
+                }
+            }
+
+            for(int i=0; i<MAXENEMIGOS; i++){
+                if(enemigo[i].activo){
+                    float tamanoenemigo = (enemigo[i].tipo == 0) ? 12.0f : 24.0f; // Tamaño del enemigo según su tipo
+                    Color colorEnemigo = (enemigo[i].tipo == 0) ? RED : PURPLE; // Color del enemigo según su tipo
+                    DrawRectangle(enemigo[i].posicion.x, enemigo[i].posicion.y, tamanoenemigo, tamanoenemigo, colorEnemigo);
+                }
+            }
+
+            for(int i=0; i<MAXPROYECTILES; i++){
+                if(proyectil[i].activo){
+                    DrawRectangle(proyectil[i].posicion.x, proyectil[i].posicion.y, 4.0f, 4.0f, MAGENTA);
+                }
+            }
+
+            DrawRectangle(vism.posicion.x, vism.posicion.y, 12.0f, 12.0f, WHITE);
+
+            if(vism.escudo){
+                DrawRectangleLines((int)vism.posicion.x -1.0f, (int)vism.posicion.y -1.0f, 14.0f, 14.0f, BLUE);
+            }
+            if (vism.tiempoataque > 0.0f) {
+                DrawRectangleRec(hitboxespada, SKYBLUE);
+            }
+
+            DrawCircle((int)hadax, (int)haday, 2.0f, YELLOW);
+
+            for(int i=0; i<vism.vida; i++){
+                DrawRectangle(8.0f + i*14.0f, 8.0f, 10.0f, 10.0f, RED);
+            }
+            DrawText(TextFormat("Sala: %d/4", salaActual), 8.0f, 24.0f, 10.0f, LIGHTGRAY);
+
+        EndTextureMode();
+
+        BeginDrawing();
+            DrawTexturePro(pantalla.texture, 
+                Rectangle{0.0f, 0.0f, ANCHO, -ALTO}, 
+                Rectangle{0.0f, 0.0f, ANCHO*3, ALTO*3}, 
+                Vector2{0.0f, 0.0f}, 0.0f, WHITE);
+        EndDrawing();
+
+}
+
+UnloadRenderTexture(pantalla);
+CloseWindow();
+return 0;
 }
