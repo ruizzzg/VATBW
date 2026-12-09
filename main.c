@@ -1,0 +1,301 @@
+include "raylib.h"
+include "raymath.h"
+include "stdio.h"
+
+#define ANCHO 256
+#define ALTO 224
+#define BLOQUE 16
+#define FILAS 14
+#define COLUMNAS 16
+#define MAXBALAS 20
+#define MAXENEMIGOS 10
+
+struct jugador{
+    Vector2 posicion;
+    Vector2 dirmirada = {0, 1};
+    float velocidad = 80.0f;
+    int vida = 3;
+    int vidaMax = 3;
+    float tiempoataque = 0.0f;
+    boool escudo = false;
+    float tiempoescudo = 0.0f;
+};
+
+struct enemigo{
+    Vector2 posicion;
+    int vida;
+    float velocidad;
+    bool activo;
+    int tipo;
+};
+
+struct proyectil{
+    Vector2 posicion;
+    Vector2 velocidad;
+    bool activo;
+};
+
+int salas[4][FILAS][COLUMNAS] = {
+    // SALA 0: Entrada (despejada con 2 bloques aislados y puerta arriba)
+    {
+        {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+        {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+        {1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}
+    },
+
+    // SALA 1: Emboscada (4 pilares internos simetricos)
+    {
+        {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+        {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+        {1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}
+    },
+
+    // SALA 2: Arena del Minijefe (centro amplio, bloques en esquinas)
+    {
+        {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+        {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+        {1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1},
+        {1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1},
+        {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}
+    },
+
+    // SALA 3: Salon del Rey Brujo (columnas laterales, pasillo central, sin puerta)
+    {
+        {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+        {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+        {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}
+    }
+}
+
+float luzsala[FILAS][COLUMNAS] = {0};
+int enemigos[MAXENEMIGOS];
+int balas[MAXBALAS];
+
+void cargarsala(int sala){
+    for(int i=0; i<FILAS; i++){
+        for(int j=0; j<COLUMNAS; j++){
+            mapaActual[i][j] = salas[sala][i][j];
+            luzsala[i][j] = 0;
+        }
+    }
+    for(int i=0; i<MAXENEMIGOS; i++){
+        enemigo[i].activo = false;
+    }
+    for(int i=0; i<MAXBALAS; i++){
+        proyectil[i].activo = false;
+    }
+    switch(sala){
+        case 0:
+            // Configuración de la sala 0
+            enemigo[0].activo = true, enemigo[0].tipo = 0, 
+            enemigo[0].vida = 2, enemigo[0].velocidad = 45.0f,
+            enemigo[0].posicion = {4* BLOQUE, 4* BLOQUE}; // Primer enemigo 
+
+            enemigo[1].activo = true, enemigo[1].tipo = 0, 
+            enemigo[1].vida = 1, enemigo[1].velocidad = 45.0f, 
+            enemigo[1].posicion = {8* BLOQUE, 4* BLOQUE}; // Segundo enemigo 
+
+            enemigo[2].activo = true, enemigo[2].tipo = 0, 
+            enemigo[2].vida = 2, enemigo[2].velocidad = 45.0f,
+            enemigo[2].posicion = {11* BLOQUE, 4* BLOQUE}; // Tercer enemigo 
+            break;
+        case 1:
+            // Configuración de la sala 1
+            enemigo[0].activo = true, enemigo[0].tipo = 0, 
+            enemigo[0].vida = 2, enemigo[0].velocidad = 65.0f,
+            enemigo[0].posicion = {4* BLOQUE, 4* BLOQUE}; // Primer enemigo 
+
+            enemigo[1].activo = true, enemigo[1].tipo = 0, 
+            enemigo[1].vida = 2, enemigo[1].velocidad = 65.0f, 
+            enemigo[1].posicion = {8* BLOQUE, 4* BLOQUE}; // Segundo enemigo 
+
+            enemigo[2].activo = true, enemigo[2].tipo = 0, 
+            enemigo[2].vida = 2, enemigo[2].velocidad = 65.0f,
+            enemigo[2].posicion = {11* BLOQUE, 4* BLOQUE}; // Tercer enemigo 
+
+            enemigo[3].activo = true, enemigo[3].tipo = 0, 
+            enemigo[3].vida = 2, enemigo[3].velocidad = 65.0f,
+            enemigo[3].posicion = {4* BLOQUE, 8* BLOQUE}; // Cuarto enemigo
+
+            enemigo[4].activo = true, enemigo[4].tipo = 0, 
+            enemigo[4].vida = 2, enemigo[4].velocidad = 65.0f,
+            enemigo[4].posicion = {11* BLOQUE, 8* BLOQUE}; // Quinto enemigo
+            break;
+        case 2:
+            // Configuración de la sala 2
+            enemigo[0].activo = true, enemigo[0].tipo = 1, 
+            enemigo[0].vida = 10, enemigo[0].velocidad = 35.0f,
+            enemigo[0].posicion = {7* BLOQUE, 4* BLOQUE}; // Primer enemigo 
+            break;
+        case 3:
+            // Configuración de la sala 3
+            enemigo[0].activo = true, enemigo[0].tipo = 2, 
+            enemigo[0].vida = 20, enemigo[0].velocidad = 30.0f,
+            enemigo[0].posicion = {7* BLOQUE, 4* BLOQUE}; // Primer enemigo 
+            break;
+    }
+}
+
+int main(int argc, char* argv[]){
+    InitWindow(ANCHO*3, ALTO*3, "Vism and The Black World");
+    SetTargetFPS(60);
+    RenderTexture2D pantalla = LoadRenderTexture(ANCHO, ALTO);
+    SetTextureFilter(pantalla.texture, TEXTURE_FILTER_POINT);
+    jugador vism = {{120.0f, 180.0f}, {0.0f, 1.0f}, 80.0f, 3, 3, 0.0f, false};
+    int salaActual = 0;
+    cargarsala(salaActual);
+    while (!WindowShouldClose()){
+        float deltaTime = GetFrameTime();
+        // Actualización del juego
+        // Movimiento del jugador
+        Vector2 dir = {0, 0};
+        if (IsKeyDown(KEY_W)) dir.y -= 1;
+        if (IsKeyDown(KEY_S)) dir.y += 1;
+        if (IsKeyDown(KEY_A)) dir.x -= 1;
+        if (IsKeyDown(KEY_D)) dir.x += 1;
+        if (Vector2Length(dir) > 0) {
+            dir = Vector2Normalize(dir);
+            vism.posicion.x += dir.x * vism.velocidad * deltaTime;
+            vism.posicion.y += dir.y * vism.velocidad * deltaTime;
+            vism.dirmirada = dir; // Actualiza la dirección de mirada
+        }
+
+        if (IsKeyPressed(KEY E)){
+            Vector2 centro = {vism.posicion.x + 6.0f, vism.posicion.y + 6.0f};
+            for (int i = 0; i < FILAS; i++){
+                for (int j = 0; j < COLUMNAS; j++){
+                    Vector2 centroCelda = {j * BLOQUE + 8.0f, i * BLOQUE + 8.0f};
+                    if (Vector2Distance(centro, centroCelda) <= 48.0f){
+                        luzsala[i][j] = 1.0f; // Ilumina la celda
+                        break;
+                    }
+                }
+            }
+        }
+
+        bool colision = false;
+        float nextx = vism.posicion.x * avance.x;
+        Rectangle cajavism = {nextx, vism.posicion.y, 12.0f, 12.0f};
+        for(int i = 0; i < FILAS; i++){
+            for(int j = 0; j < COLUMNAS; j++){
+                if(mapaActual[i][j] == 1 || mapaActual[i][j] == 2){
+                    Rectangle cajamuro = {j * BLOQUE, i * BLOQUE, BLOQUE, BLOQUE};
+                    if(CheckCollisionRecs(cajavism, cajamuro)){
+                        colision = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if(colision==false){
+            vism.posicion.x = nextx;
+        }
+
+        bool colision = false;
+        float nexty = vism.posicion.y * avance.y;
+        Rectangle cajavism = {vism.posicion.x, nexty, 12.0f, 12.0f};
+        for(int i = 0; i < FILAS; i++){
+            for(int j = 0; j < COLUMNAS; j++){
+                if(mapaActual[i][j] == 1 || mapaActual[i][j] == 2){
+                    Rectangle cajamuro = {j * BLOQUE, i * BLOQUE, BLOQUE, BLOQUE};
+                    if(CheckCollisionRecs(cajavism, cajamuro)){
+                        colision = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if(colision==false){
+            vism.posicion.y = nexty;
+        }
+
+        float centrox = vism.posicion.x + 6.0f; // Centro del jugador en x
+        float centroy = vism.posicion.y + 6.0f; // Centro del jugador en y
+        float t = (float)GetTime(); 
+        float hadax = centrox + 14.0f * cos(t * 4.0f); // Movimiento oscilante
+        float haday = centroy + 14.0f * sin(t * 4.0f); // Movimiento oscilante
+        
+         if (IsKeyDown(KEY SHIFT)) {
+             vism.escudo = true; // Activa el escudo
+             vism.velocidad *= 0.5f; // Reduce la velocidad mientras el escudo está activo
+             vism.tiempoataque = 0.2f; // Resetea el tiempo de ataque mientras el escudo está activo
+        }
+
+        vism.escudo = IsKeyDown(KEY SHIFT); // Mantiene el estado del escudo mientras se presiona la tecla
+
+        if (vism.tiempoescudo > 0.0f) {
+            vism.tiempoescudo -= deltaTime;
+        }
+        if (IsKeyPressed(KEY SPACE) && vism.tiempoataque <= 0.0f){
+            vism.tiempoataque = 0.2f; // Tiempo de espera entre ataques
+        }
+
+        Rectangle hitboxespada = {0};
+        if (vism.tiempoataque > 0.0f) {
+            vism.tiempoataque -= deltaTime;
+            // Calcular la posición de la espada basada en la dirección de mirada
+            Vector2 posicionespada = Vector2Add(vism.posicion, Vector2Scale(vism.dirmirada, 14.0f));
+            hitboxespada = (Rectangle){posicionespada.x, posicionespada.y, 12.0f, 12.0f};
+        }
+        
+        for(int i=0; i<MAXENEMIGOS; i++){
+            if(enemigo[i].activo){
+                Vector2 dirEnemigo = Vector2Subtract(vism.posicion, enemigo[i].posicion);
+                enemigo[i].posicion = Vector2Add(enemigo[i].posicion, Vector2Scale(Vector2Normalize(dirEnemigo), 
+                enemigo[i].velocidad * deltaTime));
+                float tamanoenemigo = (enemigo[i].tipo == 0) ? 12.0f : 24.0f; // Tamaño del enemigo según su tipo
+                Rectangle cajaenemigo = {enemigo[i].posicion.x, enemigo[i].pos, tamanoenemigo, tamanoenemigo};
+                if (vism.tiempoataque > 0.0f && CheckCollisionRecs(hitboxespada, cajaenemigo)) {
+                    enemigo[i].vida--; // Reduce la vida del enemigo
+                    vism.tiempoataque = 0.0f; // Resetea el tiempo de ataque para evitar múltiples colisiones
+                    if (enemigo[i].vida <= 0) {
+                        enemigo[i].activo = false; // Desactiva el enemigo si su vida llega a 0
+                    }
+                }
+                
+            }
+        }
+        
+}
