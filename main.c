@@ -15,7 +15,7 @@ struct jugador{
     Vector2 dirmirada = {0, 1};
     float velocidad = 80.0f;
     int vida = 3;
-    int vidaMax = 3;
+    int vidaMax = 3;    
     float tiempoataque = 0.0f;
     boool escudo = false;
     float tiempoescudo = 0.0f;
@@ -32,6 +32,7 @@ struct enemigo{
 struct proyectil{
     Vector2 posicion;
     Vector2 velocidad;
+    float tiempoproyectil;
     bool activo;
 };
 
@@ -294,8 +295,84 @@ int main(int argc, char* argv[]){
                         enemigo[i].activo = false; // Desactiva el enemigo si su vida llega a 0
                     }
                 }
-                
+
             }
         }
+
+        if (checkCollisionRecs(cajavism, cajaenemigo) && vism.tiempoescudo <= 0.0f) {
+            if (vism.escudo && Vector2DotProduct(vism.dirmirada, dirEnemigo) <= 0.5f) {
+                enemigo[i].posicion = Vector2Subtract(enemigo[i].posicion, Vector2Scale(Vector2Normalize(dirEnemigo), 15.0f)); // Empuja al enemigo hacia atrás
+            } else {
+                // El jugador recibe daño
+                vism.vida--;
+                vism.tiempoescudo = 1.0f; // Tiempo de espera antes de poder recibir daño nuevamente
+            }
+        }
+
+        if (enemigo[i].tipo > 0){
+            tiempoproyectil += deltaTime;
+            if (tiempoproyectil >= 1.5f){
+                tiempoproyectil = 0.0f; 
+
+                int cantidadBalas = (enemigo[i].tipo == 1) ? 1 : 5; // Tipo 1 dispara 1 bala, tipo 2 dispara 5 balas
+                float angulos[5] = {0.0f, -0.35f, 0.35f, -0.7f, 0.7f};
+                
+                for (int j = 0; j < cantidadBalas; j++) {
+                    for (int k = 0; k < MAXBALAS; k++) {
+                        if (!proyectil[k].activo) {
+                            proyectil[k].activo = true;
+                            proyectil[k].posicion = enemigo[i].posicion;
+                            Vector2 direcciongiro = Vector2Rotate(dirEnemigo, angulos[j]);
+                            proyectil[k].velocidad = Vector2Scale(direcciongiro, 95.0f); // Velocidad de la bala
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        int vivos=0;
+        for(int i=0; i<MAXENEMIGOS; i++){
+            if(enemigo[i].activo){
+                vivos++;
+            }
+        }
+
+        if(vivos==0){
+            for(int i=2; i<FILAS; i++){
+                for(int j=0; j<COLUMNAS; j++){
+                    if(mapaActual[i][j]==2){
+                        mapaActual[i][j]=3;
+                    }
+                }
+            }
+        } 
         
+        Rectangle cajavism = {vism.posicion.x, vism.posicion.y, 12.0f, 12.0f};
+        bool cruzandoPuerta = false;
+
+        for (int i=2; i<FILAS; i++){
+            for (int j=2; j<COLUMNAS; j++){
+                if (mapaActual[i][j] == 3){
+                    Rectangle cajapuerta = {j * BLOQUE, i * BLOQUE, BLOQUE, BLOQUE};
+                    if (CheckCollisionRecs(cajavism, cajapuerta)){
+                        cruzandoPuerta = true;
+                    }
+                }
+            }
+        }
+
+        if(cruzandoPuerta){
+            if(salaActual == 2){
+                vism.vidamax++;
+                vism.vida = vism.vidamax;
+            }
+
+            salaActual++;
+            if(salaActual < 4){
+                cargarsala(salaActual);
+                vism.posicion = (Vector2){120.0f, 180.0f};
+            }
+        }
+
 }
