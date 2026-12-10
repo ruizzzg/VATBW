@@ -1,6 +1,8 @@
 #include "enemigos.h"
 #include "raymath.h"
 #include "mapa.h"
+#include "estructuras.h"
+#include "rostro.h"
 
 struct enemigo enemigo[MAXENEMIGOS];
 struct proyectil proyectil[MAXPROYECTILES];
@@ -77,6 +79,7 @@ int actualizarenemigos(struct jugador *vism, Rectangle hitboxespada, float delta
                 enemigo[i].vida--;
                 if (enemigo[i].vida <= 0) {
                     enemigo[i].activo = false;
+                    if (GetRandomValue(0, 99) < 25) listaagregaritem(enemigo[i].posicion, ITEM_VIDA);
                     continue;
                 }
             }
@@ -187,7 +190,9 @@ void dibujarenemigos(void) {
         if (enemigo[i].activo) {
             int tamano = (enemigo[i].tipo == 0) ? 12 : 24;
             Color colorEnemigo = (enemigo[i].tipo == 0) ? RED : PURPLE;
-            DrawRectangle((int)enemigo[i].posicion.x, (int)enemigo[i].posicion.y, tamano, tamano, colorEnemigo);
+            if (!(enemigo[i].tipo == 2 && rostrolisto())) {
+                DrawRectangle((int)enemigo[i].posicion.x, (int)enemigo[i].posicion.y, tamano, tamano, colorEnemigo);
+            }
             if (enemigo[i].escudo) {
                 DrawRectangleLines((int)enemigo[i].posicion.x - 2, (int)enemigo[i].posicion.y - 2,
                                    tamano + 4, tamano + 4, SKYBLUE);

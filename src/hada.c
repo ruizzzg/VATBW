@@ -1,6 +1,7 @@
 #include "hada.h"
 #include "mapa.h"
 #include <math.h>
+#include "raymath.h"
 
 static float tiempopurificar = 0.0f;
 
@@ -9,8 +10,14 @@ void actualizarhada(struct hada *hada, struct jugador vism) {
     float centroy = vism.posicion.y + 6.0f;
     float t = (float)GetTime();
 
-    hada->posicion.x = centrox + hada->radio * cosf(t * hada->velocidad);
-    hada->posicion.y = centroy + hada->radio * sinf(t * hada->velocidad);
+    Vector2 objetivo;
+    if (vism.escudo) {
+        objetivo = (Vector2){ centrox, centroy - 10.0f };   // el hada se posa sobre el jugador
+    } else {
+        objetivo = (Vector2){ centrox + hada->radio * cosf(t * hada->velocidad),
+                              centroy + hada->radio * sinf(t * hada->velocidad) };
+    }
+    hada->posicion = Vector2Lerp(hada->posicion, objetivo, 1.0f - expf(-14.0f * GetFrameTime()));
 
     if (tiempopurificar > 0.0f) tiempopurificar -= GetFrameTime();
     if (IsKeyPressed(KEY_E) && tiempopurificar <= 0.0f) {
