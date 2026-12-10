@@ -92,11 +92,25 @@ void iluminarsala(Vector2 posJugador) {
     for (int i = 2; i < FILAS; i++) {
         for (int j = 0; j < COLUMNAS; j++) {
             Vector2 centroCelda = { j * BLOQUE + 8.0f, i * BLOQUE + 8.0f };
-            if (Vector2Distance(centro, centroCelda) <= 48.0f) {
+            if (mapaActual[i][j] == 0 && Vector2Distance(centro, centroCelda) <= 28.0f) {
                 luzsala[i][j] = 1.0f;
             }
         }
     }
+}
+
+bool salapurificada(int *limpias, int *total) {
+    *limpias = 0;
+    *total = 0;
+    for (int i = 3; i < FILAS - 1; i++) {
+        for (int j = 1; j < COLUMNAS - 1; j++) {
+            if (mapaActual[i][j] == 0) {
+                (*total)++;
+                if (luzsala[i][j] >= 1.0f) (*limpias)++;
+            }
+        }
+    }
+    return (*limpias == *total);
 }
 
 bool haycolisionmuro(Rectangle caja) {

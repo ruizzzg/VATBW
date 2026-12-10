@@ -1,17 +1,24 @@
 #include "enemigos.h"
 #include "raymath.h"
+#include "mapa.h"
 
 struct enemigo enemigo[MAXENEMIGOS];
 struct proyectil proyectil[MAXPROYECTILES];
+
+static float tiempospawn = 0.0f;
 
 void reiniciarenemigos(void) {
     for (int i = 0; i < MAXENEMIGOS; i++) {
         enemigo[i].activo = false;
         enemigo[i].tiempoproyectil = 0.0f;
+        enemigo[i].escudo = false;
+        enemigo[i].tiempogolpe = 0.0f;
+        enemigo[i].tiempomaldicion = 0.0f;
     }
     for (int i = 0; i < MAXPROYECTILES; i++) {
         proyectil[i].activo = false;
     }
+    tiempospawn = 0.0f;
 }
 
 void generarenemigossala(int sala) {
@@ -50,14 +57,30 @@ int actualizarenemigos(struct jugador *vism, Rectangle hitboxespada, float delta
         float tamano = (enemigo[i].tipo == 0) ? 12.0f : 24.0f;
         Rectangle cajaenemigo = { enemigo[i].posicion.x, enemigo[i].posicion.y, tamano, tamano };
 
-        if (vism->tiempoataque > 0.0f && CheckCollisionRecs(hitboxespada, cajaenemigo)) {
-            enemigo[i].vida--;
-            vism->tiempoataque = 0.0f;
-            if (enemigo[i].vida <= 0) {
-                enemigo[i].activo = false;
-                continue;
+        if (enemigo[i].tiempogolpe > 0.0f) enemigo[i].tiempogolpe -= deltaTime;
+
+        // Los jefes tienen escudo mientras estén sobre suelo sin purificar
+        enemigo[i].escudo = false;
+        if (enemigo[i].tipo > 0) {
+            int cf = (int)((enemigo[i].posicion.y + tamano / 2) / BLOQUE);
+            int cc = (int)((enemigo[i].posicion.x + tamano / 2) / BLOQUE);
+            if (cf >= 0 && cf < FILAS && cc >= 0 && cc < COLUMNAS) {
+                enemigo[i].escudo = (luzsala[cf][cc] < 1.0f);
             }
         }
+
+        if (vism->tiempoataque > 0.0f && enemigo[i].tiempogolpe <= 0.0f &&
+            CheckCollisionRecs(hitboxespada, cajaenemigo)) {
+            enemigo[i].tiempogolpe = 0.3f;
+            enemigo[i].posicion = Vector2Subtract(enemigo[i].posicion, Vector2Scale(dirEnemigo, 10.0f));
+            if (!enemigo[i].escudo) {
+                enemigo[i].vida--;
+                if (enemigo[i].vida <= 0) {
+                    enemigo[i].activo = false;
+                    continue;
+                }
+            }
+        }   
 
         vivos++;
 
@@ -70,12 +93,27 @@ int actualizarenemigos(struct jugador *vism, Rectangle hitboxespada, float delta
             }
         }
 
+        // Rey Brujo: remaldice la zona alrededor de él cada 5 s
+        if (enemigo[i].tipo == 2) {
+            enemigo[i].tiempomaldicion += deltaTime;
+            if (enemigo[i].tiempomaldicion >= 5.0f) {
+                enemigo[i].tiempomaldicion = 0.0f;
+                Vector2 cb = { enemigo[i].posicion.x + 12.0f, enemigo[i].posicion.y + 12.0f };
+                for (int a = 0; a < FILAS; a++) {
+                    for (int b = 0; b < COLUMNAS; b++) {
+                        Vector2 cc2 = { b * BLOQUE + 8.0f, a * BLOQUE + 8.0f };
+                        if (Vector2Distance(cb, cc2) <= 48.0f) luzsala[a][b] = 0.0f;
+                    }
+                }
+            }
+        }
+
         if (enemigo[i].tipo > 0) {
             enemigo[i].tiempoproyectil += deltaTime;
             if (enemigo[i].tiempoproyectil >= 1.5f) {
                 enemigo[i].tiempoproyectil = 0.0f;
 
-                int cantidadBalas = (enemigo[i].tipo == 1) ? 1 : 5;
+                int cantidadBalas = (enemigo[i].tipo == 1) ? 3 : 5;
                 float angulos[5] = { 0.0f, -0.35f, 0.35f, -0.7f, 0.7f };
 
                 for (int j = 0; j < cantidadBalas; j++) {
@@ -96,6 +134,32 @@ int actualizarenemigos(struct jugador *vism, Rectangle hitboxespada, float delta
     return vivos;
 }
 
+// Mientras la sala no esté purificada siguen apareciendo enemigos en zonas oscuras
+void aparecerenemigos(int sala, int vivos, Vector2 posJugador, float deltaTime) {
+    if (vivos >= 7) return;
+
+    tiempospawn += deltaTime;
+    float intervalo = (sala == 1) ? 3.0f : 5.0f;
+    if (tiempospawn < intervalo) return;
+    tiempospawn = 0.0f;
+
+    for (int n = 0; n < 30; n++) {
+        int fi = GetRandomValue(3, FILAS - 2);
+        int co = GetRandomValue(1, COLUMNAS - 2);
+        Vector2 pc = { (float)(co * BLOQUE), (float)(fi * BLOQUE) };
+
+        if (mapaActual[fi][co] == 0 && luzsala[fi][co] < 1.0f && Vector2Distance(pc, posJugador) > 64.0f) {
+            for (int k = 0; k < MAXENEMIGOS; k++) {
+                if (!enemigo[k].activo) {
+                    enemigo[k] = (struct enemigo){ pc, 2 + sala / 2, 50.0f + sala * 8.0f, true, 0, 0.0f };
+                    return;
+                }
+            }
+            return;
+        }
+    }
+}
+
 void actualizarproyectiles(struct jugador *vism, float deltaTime) {
     Rectangle cajavism = { vism->posicion.x, vism->posicion.y, 12.0f, 12.0f };
 
@@ -106,7 +170,7 @@ void actualizarproyectiles(struct jugador *vism, float deltaTime) {
         Rectangle cajaproyectil = { proyectil[k].posicion.x, proyectil[k].posicion.y, 4.0f, 4.0f };
 
         if (proyectil[k].posicion.x < 0 || proyectil[k].posicion.x > ANCHO ||
-            proyectil[k].posicion.y < 0 || proyectil[k].posicion.y > ALTO) {
+            proyectil[k].posicion.y < OFFY || proyectil[k].posicion.y > ALTO) {
             proyectil[k].activo = false;
         } else if (CheckCollisionRecs(cajavism, cajaproyectil)) {
             proyectil[k].activo = false;
@@ -124,6 +188,10 @@ void dibujarenemigos(void) {
             int tamano = (enemigo[i].tipo == 0) ? 12 : 24;
             Color colorEnemigo = (enemigo[i].tipo == 0) ? RED : PURPLE;
             DrawRectangle((int)enemigo[i].posicion.x, (int)enemigo[i].posicion.y, tamano, tamano, colorEnemigo);
+            if (enemigo[i].escudo) {
+                DrawRectangleLines((int)enemigo[i].posicion.x - 2, (int)enemigo[i].posicion.y - 2,
+                                   tamano + 4, tamano + 4, SKYBLUE);
+            }
         }
     }
 

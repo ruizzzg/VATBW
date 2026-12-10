@@ -41,8 +41,10 @@ Rectangle actualizarjugador(struct jugador *vism, float deltaTime) {
     Rectangle hitboxespada = { 0 };
     if (vism->tiempoataque > 0.0f) {
         vism->tiempoataque -= deltaTime;
-        Vector2 posicionespada = Vector2Add(vism->posicion, Vector2Scale(vism->dirmirada, 14.0f));
-        hitboxespada = (Rectangle){ posicionespada.x, posicionespada.y, 12.0f, 12.0f };
+        float cx = vism->posicion.x + 6.0f;
+        float cy = vism->posicion.y + 6.0f;
+        hitboxespada = (Rectangle){ cx + vism->dirmirada.x * 12.0f - 12.0f,
+                                    cy + vism->dirmirada.y * 12.0f - 12.0f, 24.0f, 24.0f };
     }
 
     return hitboxespada;
@@ -60,7 +62,7 @@ void dibujarjugador(struct jugador vism, Rectangle hitboxespada, int salaActual)
 
     // HUD de vida y sala
     for (int i = 0; i < vism.vida; i++) {
-        DrawRectangle(8 + i * 14, 8, 10, 10, RED);
+        DrawRectangle(8 + i * 14, 8 + OFFY, 10, 10, RED);
     }
-    DrawText(TextFormat("Sala: %d/4", salaActual + 1), 190, 8, 10, LIGHTGRAY);
+    DrawText(TextFormat("Sala: %d/4", salaActual + 1), 190, 8 + OFFY, 10, LIGHTGRAY);
 }

@@ -11,6 +11,7 @@
 #define COLUMNAS 16
 #define MAXPROYECTILES 20
 #define MAXENEMIGOS 10
+#define OFFY 32
 
 struct jugador {
     Vector2 posicion;
@@ -36,6 +37,9 @@ struct enemigo {
     bool activo;
     int tipo;
     float tiempoproyectil;
+    bool escudo;
+    float tiempogolpe;
+    float tiempomaldicion;
 };
 
 struct proyectil {
