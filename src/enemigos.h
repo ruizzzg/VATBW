@@ -11,6 +11,6 @@ void generarenemigossala(int sala);
 void aparecerenemigos(int sala, int vivos, Vector2 posJugador, float deltaTime);
 int actualizarenemigos(struct jugador *vism, Rectangle hitboxespada, float deltaTime);
 void actualizarproyectiles(struct jugador *vism, float deltaTime);
-void dibujarenemigos(void);
+void dibujarenemigos(Vector2 posJugador);
 
 #endif

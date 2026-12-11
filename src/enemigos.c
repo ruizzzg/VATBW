@@ -3,6 +3,7 @@
 #include "mapa.h"
 #include "estructuras.h"
 #include "rostro.h"
+#include "jugador.h"    
 
 struct enemigo enemigo[MAXENEMIGOS];
 struct proyectil proyectil[MAXPROYECTILES];
@@ -38,10 +39,10 @@ void generarenemigossala(int sala) {
             enemigo[4] = (struct enemigo){ {11 * BLOQUE, 8 * BLOQUE}, 2, 65.0f, true, 0, 0.0f };
             break;
         case 2:
-            enemigo[0] = (struct enemigo){ {7 * BLOQUE, 4 * BLOQUE}, 10, 35.0f, true, 1, 0.0f };
+            enemigo[0] = (struct enemigo){ {7 * BLOQUE, 4 * BLOQUE}, 10, 30.0f, true, 1, 0.0f };
             break;
         case 3:
-            enemigo[0] = (struct enemigo){ {7 * BLOQUE, 4 * BLOQUE}, 20, 30.0f, true, 2, 0.0f };
+            enemigo[0] = (struct enemigo){ {7 * BLOQUE, 4 * BLOQUE}, 30, 30.0f, true, 2, 0.0f };
             break;
     }
 }
@@ -88,8 +89,9 @@ int actualizarenemigos(struct jugador *vism, Rectangle hitboxespada, float delta
         vivos++;
 
         if (CheckCollisionRecs(cajavism, cajaenemigo) && vism->tiempoescudo <= 0.0f) {
-            if (vism->escudo && Vector2DotProduct(vism->dirmirada, dirEnemigo) <= -0.5f) {
+            if (vism->escudo) {
                 enemigo[i].posicion = Vector2Subtract(enemigo[i].posicion, Vector2Scale(dirEnemigo, 15.0f));
+                vism->escudouso += 0.2f;   /* cada golpe bloqueado gasta energia */
             } else {
                 vism->vida--;
                 vism->tiempoescudo = 1.0f;
@@ -116,7 +118,7 @@ int actualizarenemigos(struct jugador *vism, Rectangle hitboxespada, float delta
             if (enemigo[i].tiempoproyectil >= 1.5f) {
                 enemigo[i].tiempoproyectil = 0.0f;
 
-                int cantidadBalas = (enemigo[i].tipo == 1) ? 3 : 5;
+                int cantidadBalas = (enemigo[i].tipo == 1) ? 1 : 3;
                 float angulos[5] = { 0.0f, -0.35f, 0.35f, -0.7f, 0.7f };
 
                 for (int j = 0; j < cantidadBalas; j++) {
@@ -142,7 +144,7 @@ void aparecerenemigos(int sala, int vivos, Vector2 posJugador, float deltaTime) 
     if (vivos >= 7) return;
 
     tiempospawn += deltaTime;
-    float intervalo = (sala == 1) ? 3.0f : 5.0f;
+    float intervalo = (sala == 1) ? 6.0f : 9.0f;
     if (tiempospawn < intervalo) return;
     tiempospawn = 0.0f;
 
@@ -177,7 +179,9 @@ void actualizarproyectiles(struct jugador *vism, float deltaTime) {
             proyectil[k].activo = false;
         } else if (CheckCollisionRecs(cajavism, cajaproyectil)) {
             proyectil[k].activo = false;
-            if (!vism->escudo && vism->tiempoescudo <= 0.0f) {
+            if (vism->escudo) {
+                vism->escudouso += 0.1f;
+            } else if (vism->tiempoescudo <= 0.0f) {
                 vism->vida--;
                 vism->tiempoescudo = 1.0f;
             }
@@ -185,18 +189,37 @@ void actualizarproyectiles(struct jugador *vism, float deltaTime) {
     }
 }
 
-void dibujarenemigos(void) {
+void dibujarenemigos(Vector2 posJugador) {
     for (int i = 0; i < MAXENEMIGOS; i++) {
-        if (enemigo[i].activo) {
-            int tamano = (enemigo[i].tipo == 0) ? 12 : 24;
-            Color colorEnemigo = (enemigo[i].tipo == 0) ? RED : PURPLE;
-            if (!(enemigo[i].tipo == 2 && rostrolisto())) {
-                DrawRectangle((int)enemigo[i].posicion.x, (int)enemigo[i].posicion.y, tamano, tamano, colorEnemigo);
+        if (!enemigo[i].activo) continue;
+
+        int tamano = (enemigo[i].tipo == 0) ? 12 : 24;
+
+        if (enemigo[i].tipo == 0) {
+            // Slime negro: rebota aplastandose y estirandose
+            float rebote = sinf((float)GetTime() * 6.0f + i);
+            float w = 6.0f + rebote * 0.8f;
+            float h = 5.0f - rebote * 0.8f;
+            float cx = enemigo[i].posicion.x + 6.0f;
+            float cy = enemigo[i].posicion.y + 12.0f - h;   // pegado al fondo de su caja
+            DrawEllipse((int)cx, (int)cy, w + 1.0f, h + 1.0f, (Color){ 120, 90, 160, 255 });   // borde para verlo en lo oscuro
+            DrawEllipse((int)cx, (int)cy, w, h, (Color){ 8, 8, 12, 255 });
+            DrawRectangle((int)cx - 3, (int)cy - 1, 2, 2, WHITE);   // ojitos
+            DrawRectangle((int)cx + 1, (int)cy - 1, 2, 2, WHITE);
+        } else if (enemigo[i].tipo == 1) {
+            // Minijefe: Vism oscuro que mira hacia el jugador
+            Vector2 dir = Vector2Normalize(Vector2Subtract(posJugador, enemigo[i].posicion));
+            dibujarvismoscuro(enemigo[i].posicion, dir);
+        } else {
+            // Rey Brujo: si el rostro cargo, lo dibuja main.c
+            if (!rostrolisto()) {
+                DrawRectangle((int)enemigo[i].posicion.x, (int)enemigo[i].posicion.y, tamano, tamano, PURPLE);
             }
-            if (enemigo[i].escudo) {
-                DrawRectangleLines((int)enemigo[i].posicion.x - 2, (int)enemigo[i].posicion.y - 2,
-                                   tamano + 4, tamano + 4, SKYBLUE);
-            }
+        }
+
+        if (enemigo[i].escudo) {
+            DrawRectangleLines((int)enemigo[i].posicion.x - 2, (int)enemigo[i].posicion.y - 2,
+                               tamano + 4, tamano + 4, SKYBLUE);
         }
     }
 

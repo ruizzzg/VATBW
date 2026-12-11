@@ -20,7 +20,7 @@ static void textocentrado(const char *t, int y, int tam, Color c) {
 }
 
 static void reiniciarpartida(struct jugador *vism, int *salaActual) {
-    *vism = (struct jugador){ {120.0f, 180.0f}, {0.0f, 1.0f}, 100.0f, 3, 3, 0.0f, false, 0.0f };
+    *vism = (struct jugador){ {120.0f, 180.0f}, {0.0f, 1.0f}, 120.0f, 3, 3, 0.0f, false, 0.0f };
     *salaActual = 0;
     listavaciaritems();
     colavaciar();
@@ -43,8 +43,8 @@ int main(void) {
     iniciarrostro();            // si faltan los CSV, el jefe se queda como cuadro morado
     cargarspritesjugador();     // si no existe assets/vism.png, usa el cuadro blanco
 
-    struct jugador vism = { {120.0f, 180.0f}, {0.0f, 1.0f}, 100.0f, 3, 3, 0.0f, false, 0.0f };
-    struct hada hada = { {120.0f, 180.0f}, 14.0f, 4.0f };
+    struct jugador vism = { {120.0f, 180.0f}, {0.0f, 1.0f}, 120.0f, 3, 3, 0.0f, false, 0.0f };
+    struct hada hada = { {120.0f, 180.0f}, 18.0f, 4.0f };
 
     int salaActual = 0;
     Rectangle hitboxespada = { 0 };
@@ -183,13 +183,13 @@ int main(void) {
                 textocentrado("Vism and The Black World", 50, 14, (Color){ 200, 130, 255, 255 });
                 textocentrado("ENTER - Jugar", 90, 10, RAYWHITE);
                 textocentrado("ESC - Salir", 106, 10, RAYWHITE);
-                textocentrado("WASD mover  SHIFT escudo  ESPACIO espada", 140, 10, LIGHTGRAY);
-                textocentrado("E purificar  P pausa", 154, 10, LIGHTGRAY);
+                textocentrado("WASD mover  SHIFT escudo", 140, 10, LIGHTGRAY);
+                textocentrado("CLIC DER espada  CLIC IZQ luz  P pausa", 154, 10, LIGHTGRAY);
             } else {
                 BeginMode2D(camara);
                     dibujarmapa();
                     listadibujaritems();
-                    dibujarenemigos();
+                    dibujarenemigos(vism.posicion);
                     if (salaActual == 3 && enemigo[0].activo && enemigo[0].tipo == 2) {
                         dibujarrostro((Vector2){ enemigo[0].posicion.x + 12.0f, enemigo[0].posicion.y + 12.0f }, 44.0f);
                     }
@@ -202,6 +202,7 @@ int main(void) {
                 dibujarhud(vism, salaActual);
                 DrawText(TextFormat("Pureza: %d%%", (total > 0) ? limpias * 100 / total : 0), 100, 8, 10, LIGHTGRAY);
                 if (inmortal) DrawText("INMORTAL", 8, 30, 10, GOLD);
+                if (salaActual == 3 && !rostrolisto()) DrawText(TextFormat("ROSTRO: %s", rostroerror()), 8, 44, 10, ORANGE);
 
                 if (salaActual == 3 && enemigo[0].activo && enemigo[0].tipo == 2) {   // barra de vida del jefe
                     DrawRectangle(60, 22, 136, 4, (Color){ 40, 0, 40, 255 });

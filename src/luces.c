@@ -1,6 +1,7 @@
 #include "luces.h"
 #include "mapa.h"
 #include <math.h>
+#include "enemigos.h"
 
 static RenderTexture2D mascara;
 static Texture2D texluz;
@@ -44,6 +45,13 @@ void prepararluces(struct jugador vism, struct hada hada, int salaActual) {
 
             /* Halo minimo alrededor del jugador para no perderlo */
             luz(vism.posicion.x + 6.0f, vism.posicion.y + 6.0f - OFFY, 30.0f, (Color){ 50, 50, 60, 255 });
+            /* Spotlight morado sobre los jefes */
+            for (int i = 0; i < MAXENEMIGOS; i++) {
+                if (enemigo[i].activo && enemigo[i].tipo > 0) {
+                    luz(enemigo[i].posicion.x + 12.0f, enemigo[i].posicion.y + 12.0f - OFFY,
+                        (enemigo[i].tipo == 2) ? 70.0f : 45.0f, (Color){ 150, 70, 200, 255 });
+                }
+            }
 
             /* Escudo de luz que genera el hada */
             if (vism.escudo) {

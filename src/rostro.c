@@ -5,8 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include "rutas.h"
 
-#define RUTA "assets/"
 #define TOTAL_NODOS 88
 #define MAX_TRIANGULOS 148
 #define TAM_RT 128
@@ -36,8 +36,19 @@ static RenderTexture2D rt;
 static Texture2D texpiel;
 static bool listo = false;
 
+static char errorrostro[160] = "";
+
+static FILE *abrirasset(const char *nombre) {
+    const char *ruta = buscarasset(nombre);
+    if (!ruta) {
+        snprintf(errorrostro, sizeof(errorrostro), "No encuentro %s", nombre);
+        return NULL;
+    }
+    return fopen(ruta, "r");
+}
+
 static bool cargarvertices(const char *archivo, int e) {
-    FILE *f = fopen(archivo, "r");
+    FILE *f = abrirasset(archivo);
     if (!f) return false;
     float x, y, z;
     char region[32];
@@ -51,7 +62,7 @@ static bool cargarvertices(const char *archivo, int e) {
 }
 
 static bool cargararistas(const char *archivo) {
-    FILE *f = fopen(archivo, "r");
+    FILE *f = abrirasset(archivo);
     if (!f) return false;
     int a, b;
     while (fscanf(f, "%d, %d", &a, &b) == 2) {
@@ -66,7 +77,7 @@ static bool cargararistas(const char *archivo) {
 }
 
 static bool cargartriangulos(const char *archivo) {
-    FILE *f = fopen(archivo, "r");
+    FILE *f = abrirasset(archivo);
     if (!f) return false;
     totaltriangulos = 0;
     while (totaltriangulos < MAX_TRIANGULOS &&
@@ -118,10 +129,11 @@ bool iniciarrostro(void) {
         "vertices_serio.csv", "vertices_feliz.csv", "vertices_triste.csv", "vertices_enojado.csv"
     };
     for (int e = 0; e < TOTAL_EXPRESIONES; e++) {
-        if (!cargarvertices(TextFormat(RUTA "%s", nombres[e]), e)) return false;
+        if (!cargarvertices(nombres[e], e)) { TraceLog(LOG_ERROR, "ROSTRO: %s", errorrostro); return false; }
     }
-    if (!cargararistas(RUTA "aristas.csv")) return false;
-    if (!cargartriangulos(RUTA "triangulos.csv")) return false;
+    if (!cargararistas("aristas.csv")) { TraceLog(LOG_ERROR, "ROSTRO: %s", errorrostro); return false; }
+    if (!cargartriangulos("triangulos.csv")) { TraceLog(LOG_ERROR, "ROSTRO: %s", errorrostro); return false; }
+    TraceLog(LOG_INFO, "ROSTRO: malla cargada (%d triangulos)", totaltriangulos);
 
     for (int i = 0; i < TOTAL_NODOS; i++) actual[i] = expr[EXP_SERIO][i];
 
@@ -133,6 +145,7 @@ bool iniciarrostro(void) {
 }
 
 bool rostrolisto(void) { return listo; }
+const char *rostroerror(void) { return errorrostro; }
 
 /* Normales unitarias por vertice (promedio de las normales de sus caras) */
 static void calcularnormales(void) {

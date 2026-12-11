@@ -22,6 +22,7 @@ struct jugador {
     float tiempoataque;
     bool escudo;
     float tiempoescudo;
+    float escudouso;   /* 0 = escudo lleno, 1 = agotado */
 };
 
 struct hada {

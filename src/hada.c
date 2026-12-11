@@ -12,7 +12,7 @@ void actualizarhada(struct hada *hada, struct jugador vism) {
 
     Vector2 objetivo;
     if (vism.escudo) {
-        objetivo = (Vector2){ centrox, centroy - 10.0f };   // el hada se posa sobre el jugador
+        objetivo = (Vector2){ centrox, centroy - 22.0f };   // el hada se posa sobre el jugador
     } else {
         objetivo = (Vector2){ centrox + hada->radio * cosf(t * hada->velocidad),
                               centroy + hada->radio * sinf(t * hada->velocidad) };
@@ -20,7 +20,7 @@ void actualizarhada(struct hada *hada, struct jugador vism) {
     hada->posicion = Vector2Lerp(hada->posicion, objetivo, 1.0f - expf(-14.0f * GetFrameTime()));
 
     if (tiempopurificar > 0.0f) tiempopurificar -= GetFrameTime();
-    if (IsKeyPressed(KEY_E) && tiempopurificar <= 0.0f) {
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && tiempopurificar <= 0.0f) {
         tiempopurificar = 0.5f;
         iluminarsala(vism.posicion);
     }

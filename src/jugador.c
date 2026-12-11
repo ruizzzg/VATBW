@@ -2,20 +2,22 @@
 #include "mapa.h"
 #include "raymath.h"
 #include <math.h>
+#include "rutas.h"
 
-// Sprite sheet: assets/vism.png, frames de 16x16
-// Filas: 0 abajo, 1 izquierda, 2 derecha, 3 arriba. Columnas: 4 frames de caminata
-#define SPR_TAM 16
+
+#define SPR_TAM 24
 #define SPR_FRAMES 4
 static Texture2D spritevism;
 static bool haysprite = false;
 
 void cargarspritesjugador(void) {
-    if (FileExists("assets/vism.png")) {
-        spritevism = LoadTexture("assets/vism.png");
-        SetTextureFilter(spritevism, TEXTURE_FILTER_POINT);
-        haysprite = true;
-    }
+    const char *ruta = buscarasset("vism.png");
+    if (!ruta) { TraceLog(LOG_WARNING, "VISM: no encuentro vism.png, uso cuadro blanco"); return; }
+    spritevism = LoadTexture(ruta);
+    if (spritevism.id == 0) return;
+    SetTextureFilter(spritevism, TEXTURE_FILTER_POINT);
+    haysprite = true;
+    TraceLog(LOG_INFO, "VISM: sprite cargado desde %s", ruta);
 }
 
 void liberarspritesjugador(void) {
@@ -23,7 +25,11 @@ void liberarspritesjugador(void) {
 }
 
 Rectangle actualizarjugador(struct jugador *vism, float deltaTime) {
-    vism->escudo = IsKeyDown(KEY_LEFT_SHIFT);
+    bool quiereescudo = IsKeyDown(KEY_LEFT_SHIFT);
+    vism->escudo = quiereescudo && vism->escudouso < 1.0f;
+    if (vism->escudo) vism->escudouso += 0.3f * deltaTime;         /* se gasta al sostenerlo */
+    else if (!quiereescudo) vism->escudouso -= 0.5f * deltaTime;   /* se recarga al soltar */
+    vism->escudouso = Clamp(vism->escudouso, 0.0f, 1.0f);
     float factor = vism->escudo ? 0.5f : 1.0f;
 
     Vector2 avance = { 0.0f, 0.0f };
@@ -54,7 +60,7 @@ Rectangle actualizarjugador(struct jugador *vism, float deltaTime) {
     if (vism->tiempoescudo > 0.0f) {
         vism->tiempoescudo -= deltaTime;
     }
-    if (IsKeyPressed(KEY_SPACE) && vism->tiempoataque <= 0.0f) {
+    if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) && vism->tiempoataque <= 0.0f) {
         vism->tiempoataque = 0.25f;
     }
 
@@ -78,7 +84,7 @@ void dibujarjugador(struct jugador vism, Rectangle hitboxespada, int salaActual)
         bool mov = IsKeyDown(KEY_W) || IsKeyDown(KEY_A) || IsKeyDown(KEY_S) || IsKeyDown(KEY_D);
         int frame = mov ? ((int)(GetTime() * 8.0)) % SPR_FRAMES : 0;
         Rectangle src = { (float)(frame * SPR_TAM), (float)(fila * SPR_TAM), SPR_TAM, SPR_TAM };
-        Rectangle dst = { vism.posicion.x - 2.0f, vism.posicion.y - 4.0f, SPR_TAM, SPR_TAM };
+        Rectangle dst = { vism.posicion.x + 6.0f - SPR_TAM / 2.0f, vism.posicion.y + 13.0f - SPR_TAM, SPR_TAM, SPR_TAM };
         DrawTexturePro(spritevism, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, WHITE);
     } else {
         DrawRectangle((int)vism.posicion.x, (int)vism.posicion.y, 12, 12, WHITE);
@@ -87,11 +93,11 @@ void dibujarjugador(struct jugador vism, Rectangle hitboxespada, int salaActual)
     if (vism.escudo) {
         // Escudo de luz que genera el hada
         float pulso = 1.0f + 0.1f * sinf((float)GetTime() * 10.0f);
-        DrawCircleV((Vector2){ vism.posicion.x + 6.0f, vism.posicion.y + 6.0f }, 11.0f * pulso, (Color){ 150, 200, 255, 70 });
-        DrawCircleLines((int)vism.posicion.x + 6, (int)vism.posicion.y + 6, 11.0f * pulso, (Color){ 200, 230, 255, 255 });
+        DrawCircleV((Vector2){ vism.posicion.x + 6.0f, vism.posicion.y + 1.0f }, 15.0f * pulso, (Color){ 150, 200, 255, 70 });
+        DrawCircleLines((int)vism.posicion.x + 6, (int)vism.posicion.y + 1, 15.0f * pulso, (Color){ 200, 230, 255, 255 });
     }
     if (vism.tiempoataque > 0.0f) {
-        DrawRectangleRec(hitboxespada, SKYBLUE);
+        DrawRectangleRec(hitboxespada, (Color){ 135, 206, 235, 90 });
     }
 }
 
@@ -102,4 +108,38 @@ void dibujarhud(struct jugador vism, int salaActual) {
         else DrawRectangleLines(8 + i * 14, 8, 10, 10, MAROON);
     }
     DrawText(TextFormat("Sala: %d/4", salaActual + 1), 190, 8, 10, LIGHTGRAY);
+    DrawRectangle(8, 22, 40, 3, (Color){ 40, 40, 70, 255 });
+    DrawRectangle(8, 22, (int)(40 * (1.0f - vism.escudouso)), 3, SKYBLUE);
+}
+
+// Version oscura de Vism para el minijefe (mismo sprite, tinte oscuro, ojitos blancos)
+void dibujarvismoscuro(Vector2 posicion, Vector2 dirmirada) {
+    if (haysprite) {
+        int fila;
+        if (fabsf(dirmirada.y) >= fabsf(dirmirada.x)) fila = (dirmirada.y < 0) ? 3 : 0;
+        else fila = (dirmirada.x < 0) ? 1 : 2;
+        int frame = ((int)(GetTime() * 8.0)) % SPR_FRAMES;
+        Rectangle src = { (float)(frame * SPR_TAM), (float)(fila * SPR_TAM), SPR_TAM, SPR_TAM };
+        Rectangle dst = { posicion.x, posicion.y, SPR_TAM, SPR_TAM };
+        DrawTexturePro(spritevism, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, (Color){ 60, 35, 90, 255 });
+
+        // Ojitos blancos (no se ven de espaldas)
+        int ojoy = (int)posicion.y + 9;
+        if (fila == 0) {            // de frente
+            DrawRectangle((int)posicion.x + 8, ojoy, 3, 3, WHITE);
+            DrawRectangle((int)posicion.x + 14, ojoy, 3, 3, WHITE);
+        } else if (fila == 1) {     // mirando a la izquierda
+            DrawRectangle((int)posicion.x + 5, ojoy, 3, 3, WHITE);
+            DrawRectangle((int)posicion.x + 10, ojoy, 3, 3, WHITE);
+        } else if (fila == 2) {     // mirando a la derecha
+            DrawRectangle((int)posicion.x + 11, ojoy, 3, 3, WHITE);
+            DrawRectangle((int)posicion.x + 16, ojoy, 3, 3, WHITE);
+        } else {
+            // fila 3: de espaldas, no se dibujan ojos
+        }
+    } else {
+        DrawRectangle((int)posicion.x, (int)posicion.y, 24, 24, (Color){ 40, 0, 60, 255 });
+        DrawRectangle((int)posicion.x + 6, (int)posicion.y + 9, 3, 3, WHITE);
+        DrawRectangle((int)posicion.x + 15, (int)posicion.y + 9, 3, 3, WHITE);
+    }
 }

@@ -8,5 +8,6 @@ void dibujarjugador(struct jugador vism, Rectangle hitboxespada, int salaActual)
 void dibujarhud(struct jugador vism, int salaActual);
 void cargarspritesjugador(void);
 void liberarspritesjugador(void);
+void dibujarvismoscuro(Vector2 posicion, Vector2 dirmirada);
 
 #endif
