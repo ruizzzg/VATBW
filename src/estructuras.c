@@ -116,3 +116,9 @@ void listavaciaritems(void) {
         free(viejo);
     }
 }
+
+void listadibujaritems3d(void) {
+    for (struct item *i = items; i; i = i->sig) {
+        DrawSphere((Vector3){ i->posicion.x + 4.0f, 5.0f, i->posicion.y + 4.0f }, 3.0f, (Color){ 255, 230, 140, 255 });
+    }
+}

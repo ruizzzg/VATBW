@@ -44,5 +44,6 @@ void listaagregaritem(Vector2 pos, int tipo);
 int listarecogeritems(Rectangle cajajugador, struct jugador *vism);
 void listadibujaritems(void);
 void listavaciaritems(void);
+void listadibujaritems3d(void);
 
 #endif

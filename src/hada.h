@@ -5,5 +5,6 @@
 
 void actualizarhada(struct hada *hada, struct jugador vism);
 void dibujarhada(struct hada hada);
+void dibujarhada3d(struct hada hada);
 
 #endif

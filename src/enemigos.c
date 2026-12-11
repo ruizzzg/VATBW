@@ -229,3 +229,32 @@ void dibujarenemigos(Vector2 posJugador) {
         }
     }
 }
+
+void dibujarenemigos3d(void) {
+    for (int i = 0; i < MAXENEMIGOS; i++) {
+        if (!enemigo[i].activo) continue;
+        Vector2 p = enemigo[i].posicion;
+
+        if (enemigo[i].tipo == 0) {
+            // Slime negro con ojitos blancos
+            DrawSphere((Vector3){ p.x + 6.0f, 5.0f, p.y + 6.0f }, 6.0f, (Color){ 20, 20, 32, 255 });
+            DrawCube((Vector3){ p.x + 3.8f, 6.5f, p.y + 11.8f }, 2.0f, 2.0f, 1.0f, WHITE);
+            DrawCube((Vector3){ p.x + 8.2f, 6.5f, p.y + 11.8f }, 2.0f, 2.0f, 1.0f, WHITE);
+        } else if (enemigo[i].tipo == 1) {
+            // Minijefe: version oscura de Vism con ojitos blancos
+            DrawCube((Vector3){ p.x + 12.0f, 12.0f, p.y + 12.0f }, 24.0f, 24.0f, 24.0f, (Color){ 60, 35, 90, 255 });
+            DrawCube((Vector3){ p.x + 7.0f, 15.0f, p.y + 24.2f }, 3.0f, 3.0f, 1.0f, WHITE);
+            DrawCube((Vector3){ p.x + 17.0f, 15.0f, p.y + 24.2f }, 3.0f, 3.0f, 1.0f, WHITE);
+        } else {
+            DrawCube((Vector3){ p.x + 12.0f, 12.0f, p.y + 12.0f }, 24.0f, 24.0f, 24.0f, PURPLE);
+        }
+        if (enemigo[i].escudo) {
+            DrawCubeWires((Vector3){ p.x + 12.0f, 12.0f, p.y + 12.0f }, 28.0f, 28.0f, 28.0f, SKYBLUE);
+        }
+    }
+    for (int i = 0; i < MAXPROYECTILES; i++) {
+        if (proyectil[i].activo) {
+            DrawSphere((Vector3){ proyectil[i].posicion.x + 2.0f, 8.0f, proyectil[i].posicion.y + 2.0f }, 2.5f, MAGENTA);
+        }
+    }
+}

@@ -3,6 +3,7 @@
 #include "raymath.h"
 #include <math.h>
 #include "rutas.h"
+#include "escena3d.h"
 
 
 #define SPR_TAM 24
@@ -141,5 +142,24 @@ void dibujarvismoscuro(Vector2 posicion, Vector2 dirmirada) {
         DrawRectangle((int)posicion.x, (int)posicion.y, 24, 24, (Color){ 40, 0, 60, 255 });
         DrawRectangle((int)posicion.x + 6, (int)posicion.y + 9, 3, 3, WHITE);
         DrawRectangle((int)posicion.x + 15, (int)posicion.y + 9, 3, 3, WHITE);
+    }
+}
+
+void dibujarjugador3d(Camera3D cam, struct jugador vism, Rectangle hitboxespada) {
+    Vector3 pos = a3d((Vector2){ vism.posicion.x + 6.0f, vism.posicion.y + 6.0f }, 10.0f);
+    if (haysprite) {
+        int fila;
+        if (fabsf(vism.dirmirada.y) >= fabsf(vism.dirmirada.x)) fila = (vism.dirmirada.y < 0) ? 3 : 0;
+        else fila = (vism.dirmirada.x < 0) ? 1 : 2;
+        bool mov = IsKeyDown(KEY_W) || IsKeyDown(KEY_A) || IsKeyDown(KEY_S) || IsKeyDown(KEY_D);
+        int frame = mov ? ((int)(GetTime() * 8.0)) % SPR_FRAMES : 0;
+        Rectangle src = { (float)(frame * SPR_TAM), (float)(fila * SPR_TAM), SPR_TAM, SPR_TAM };
+        DrawBillboardRec(cam, spritevism, src, pos, (Vector2){ 24.0f, 24.0f }, WHITE);
+    } else {
+        DrawCube(pos, 12.0f, 12.0f, 12.0f, WHITE);
+    }
+    if (vism.escudo) DrawSphere(pos, 15.0f, (Color){ 150, 200, 255, 70 });
+    if (vism.tiempoataque > 0.0f) {
+        DrawCube((Vector3){ hitboxespada.x + 12.0f, 5.0f, hitboxespada.y + 12.0f }, 24.0f, 6.0f, 24.0f, (Color){ 135, 206, 235, 110 });
     }
 }

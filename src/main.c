@@ -9,6 +9,8 @@
 #include "dialogo.h"
 #include "luces.h"
 #include "rostro.h"
+#include "escena3d.h"
+
 
 static const char *nombresala[4] = {
     "Sala 1 - La entrada", "Sala 2 - La emboscada",
@@ -35,13 +37,12 @@ int main(void) {
     RenderTexture2D pantalla = LoadRenderTexture(ANCHO, ALTO - OFFY);
     SetTextureFilter(pantalla.texture, TEXTURE_FILTER_POINT);
 
-    Camera2D camara = { 0 };
-    camara.target = (Vector2){ 0.0f, (float)OFFY };
-    camara.zoom = 1.0f;
+    Camera3D cam = { 0 };
+    bool ortografica = false;
 
-    iniciarluces();
-    iniciarrostro();            // si faltan los CSV, el jefe se queda como cuadro morado
-    cargarspritesjugador();     // si no existe assets/vism.png, usa el cuadro blanco
+    //iniciarluces();
+    //iniciarrostro();            // si faltan los CSV, el jefe se queda como cuadro morado
+    //  cargarspritesjugador();     // si no existe assets/vism.png, usa el cuadro blanco
 
     struct jugador vism = { {120.0f, 180.0f}, {0.0f, 1.0f}, 120.0f, 3, 3, 0.0f, false, 0.0f };
     struct hada hada = { {120.0f, 180.0f}, 18.0f, 4.0f };
@@ -91,6 +92,7 @@ int main(void) {
 
             case ESTADO_JUEGO: {
                 if (IsKeyPressed(KEY_P)) { pilapush(ESTADO_PAUSA); break; }
+                if (IsKeyPressed(KEY_C)) ortografica = !ortografica;
 
                 // --- TRUCOS DE PRUEBA (quitar antes de entregar) ---
                 if (IsKeyPressed(KEY_F1)) inmortal = !inmortal;
@@ -175,6 +177,8 @@ int main(void) {
         renderizarrostro(fase2);
         prepararluces(vism, hada, salaActual);
 
+        actualizarcamara3d(&cam, vism.posicion, ortografica);
+
         // 4. Dibujo
         BeginTextureMode(pantalla);
             ClearBackground(BLACK);
@@ -186,16 +190,13 @@ int main(void) {
                 textocentrado("WASD mover  SHIFT escudo", 140, 10, LIGHTGRAY);
                 textocentrado("CLIC DER espada  CLIC IZQ luz  P pausa", 154, 10, LIGHTGRAY);
             } else {
-                BeginMode2D(camara);
-                    dibujarmapa();
-                    listadibujaritems();
-                    dibujarenemigos(vism.posicion);
-                    if (salaActual == 3 && enemigo[0].activo && enemigo[0].tipo == 2) {
-                        dibujarrostro((Vector2){ enemigo[0].posicion.x + 12.0f, enemigo[0].posicion.y + 12.0f }, 44.0f);
-                    }
-                    dibujarjugador(vism, hitboxespada, salaActual);
-                    dibujarhada(hada);
-                EndMode2D();
+                BeginMode3D(cam);
+                    dibujarmapa3d();
+                    listadibujaritems3d();
+                    dibujarenemigos3d();
+                    dibujarhada3d(hada);
+                    dibujarjugador3d(cam, vism, hitboxespada);   // al final, por sus pixeles transparentes
+                EndMode3D();
 
                 aplicarluces();   // oscuridad + luces (no afecta al HUD)
 

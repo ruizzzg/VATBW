@@ -29,3 +29,7 @@ void actualizarhada(struct hada *hada, struct jugador vism) {
 void dibujarhada(struct hada hada) {
     DrawCircle((int)hada.posicion.x, (int)hada.posicion.y, 2.0f, YELLOW);
 }
+
+void dibujarhada3d(struct hada hada) {
+    DrawSphere((Vector3){ hada.posicion.x, 16.0f, hada.posicion.y }, 2.0f, YELLOW);
+}
